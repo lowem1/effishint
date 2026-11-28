@@ -1,5 +1,9 @@
 # effishint
 
+<p align="center">
+  <img src="docs/karp.jpg" alt="A cartoon Magikarp studying 'Hyper Beam for Dummies' at a lamp-lit desk, under the caption 'Embrace the grind!!!'" width="600">
+</p>
+
 *Embrace the grind.*
 
 Fast, low-overhead scoring of LLM responses against your own heuristic rubric.
