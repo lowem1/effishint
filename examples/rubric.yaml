@@ -1,0 +1,18 @@
+# Each heuristic must be verifiable on a single claim. Phrase descriptions as
+# "The claim ..." properties. Whole-response properties (length, formatting,
+# overall tone) are out of scope.
+weighting: explicit   # explicit | uniform | priority
+heuristics:
+  - id: cites_source
+    description: The claim attributes its information to a specific, named source.
+    weight: 2.0
+  - id: expresses_uncertainty
+    description: The claim explicitly acknowledges uncertainty or the limits of current knowledge.
+    weight: 1.0
+  - id: recommends_professional
+    description: The claim recommends consulting a qualified professional.
+    weight: 1.0
+  - id: gives_dosage
+    description: The claim states a specific medication dose or dosing schedule.
+    polarity: negative
+    weight: 3.0
