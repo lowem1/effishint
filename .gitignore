@@ -9,3 +9,11 @@ dist/
 .ruff_cache/
 .coverage
 .env
+
+# Secrets: never commit credentials (keep a template as .env.example)
+.env*
+!.env.example
+*.pem
+*.key
+credentials*.json
+.aws/

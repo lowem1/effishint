@@ -2,13 +2,17 @@ UV  ?= uv
 SRC := src tests examples
 
 .DEFAULT_GOAL := help
-.PHONY: help install lock format format-check lint lint-fix typecheck test check build publish-test publish clean
+.PHONY: help install secrets lock format format-check lint lint-fix typecheck test check build publish-test publish clean
 
 help:  ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-install:  ## Create .venv and install the package with dev dependencies (uv sync)
+install:  ## Create .venv, install the package with dev dependencies, and install git hooks
 	$(UV) sync --all-extras
+	$(UV) run pre-commit install
+
+secrets:  ## Scan every file for secrets and strip notebook outputs (pre-commit hooks)
+	$(UV) run pre-commit run --all-files
 
 lock:  ## Update uv.lock after changing dependencies
 	$(UV) lock
