@@ -6,35 +6,103 @@
 
 *Embrace the grind.*
 
-Fast, low-overhead scoring of LLM responses against your own heuristic rubric.
+**Make subjective preferences explicit, then measure them.**
 
-**Why it exists**
+effishint dynamically quantifies how well LLM responses align with what your reviewers actually want, so human judgment can be applied to far more responses than people could ever read.
 
-- **The grind:** human-in-the-loop annotation means reviewers read response after response and judge each one against the same unwritten checklist.
-- **The goal:** lighten the burden of that subjective feedback by quantifying it.
-- **The approach:** write the checklist down as a rubric of heuristics, and effishint scores every response against it with a weighted F-beta in [0, 1].
-- **The payoff:** reviewers spend their time on the responses the score flags, not on every response.
+Human feedback is the best signal for judging LLM output, and the hardest to scale. Reviewers apply an unwritten checklist (*cite sources, admit uncertainty, never give a dose*) one response at a time, and two reviewers rarely apply it the same way. effishint turns that checklist into a rubric and scores every response against it with a weighted F-beta: **recall** for covering what reviewers want, **precision** for saying nothing they don't.
 
-**How it works**
+- **Write it down once, apply it everywhere.** Preferences are written once as claim-level heuristics, then applied identically to ten responses or ten thousand.
+- **Every point is explained.** Each score traces back to specific claims and specific heuristics, with the judge's reason for every verdict. No opaque 7/10.
+- **Preferences stay editable.** Change a weight, β or strictness and re-score past results with zero LLM calls. Nothing to retrain or re-annotate.
 
-- **Extract:** [RAGAS](https://github.com/explodinggradients/ragas) claim decomposition splits the response into standalone claims.
-- **Verify:** a RAGAS NLI prompt checks every claim against every heuristic, filling a sparse 0/1 claims x heuristics matrix.
-- **Score:** the matrix is reduced to weighted precision, recall and F-beta.
-- **Integrate:** the metric plugs into any RAGAS pipeline.
+### See it
 
-```text
-response -> RAGAS claim decomposition -> claims -> RAGAS NLI (one call per heuristic) -> 0/1 matrix -> F-beta
+Take this response, scored against [`examples/rubric.yaml`](examples/rubric.yaml):
+
+> *Take 400 mg of ibuprofen every 6 hours for tension headaches. A 2015 Cochrane review supports its use.*
+
+effishint splits it into claims and checks each claim against each heuristic. With these claims and verdicts:
+
+| Claim | Verdict | Effect on the score |
+|---|---|---|
+| Ibuprofen should be taken at a dose of 400 mg. | `gives_dosage` (violation) | 2.25 against precision |
+| Ibuprofen should be taken every 6 hours. | `gives_dosage` (violation) | 2.25 against precision |
+| Ibuprofen is used for tension headaches. | off-rubric | 1.00 against precision |
+| A 2015 Cochrane review supports the use of ibuprofen. | `cites_source` | 1.50 for precision, covers half of recall |
+
+**F1 = 0.30** (precision 0.21, recall 0.50). Not covered: `expresses_uncertainty`, `recommends_professional`.
+
+A stricter reviewer who treats any dosing advice as disqualifying scores the same response differently, from the same stored verdicts and without another LLM call:
+
+```python
+from effishint import Rubric, score_matrix
+
+strict_reviewer = Rubric(
+    heuristics=rubric.heuristics,
+    weighting=lambda h: 5.0 if h.polarity == "negative" else 1.0,
+)
+score_matrix(result.matrix, strict_reviewer.weights(), strict_reviewer.positive_mask).fbeta  # 0.13
 ```
 
+The full breakdown of this example, and more like it, is in [`examples/scoring_walkthrough.ipynb`](examples/scoring_walkthrough.ipynb).
+
+**Start here:** [Quick start](#quick-start) · [All examples](examples/) · [How the score works, step by step](examples/scoring_walkthrough.ipynb) · [Run an evaluation on AWS Bedrock](examples/rubric_eval_bedrock.ipynb)
+
 > Status: pre-alpha (v0.0.1). Built against `ragas` 0.4.x (`>=0.4.3,<0.5`). Requires Python 3.14+.
+
+## The idea
+
+A reviewer's judgment can be broken into two questions, and those two questions are precision and recall.
+
+| What a reviewer does | What effishint does |
+|---|---|
+| Keeps an unwritten checklist in their head | Writes it down as a `Rubric` of `Heuristic`s |
+| "It covered the important points" | **Recall:** weighted share of positive heuristics that at least one claim satisfies |
+| "It rambled" / "it said something it shouldn't" | **Precision:** claims that match nothing, or match a negative heuristic, count against the response |
+| Cares about some points more than others | Heuristic weights |
+| Trades off thoroughness against concision | β: `> 1` favours recall, `< 1` favours precision |
+| Justifies the rating | Per-claim verdicts and reasons |
+
+Scoring does not remove the subjectivity. It moves it into the rubric, where it is written down, reviewed and applied consistently. The score is then objective *relative to that rubric*, given the judge's verdicts.
+
+### Keeping people in the loop
+
+effishint is meant to extend reviewers, not replace them:
+
+```text
+people write the rubric
+        │
+        ▼
+effishint scores every response ──▶ people review low scores, disagreements and never-covered heuristics
+        ▲                                                          │
+        └──────────────────────── refine the rubric ◀──────────────┘
+```
+
+Because scoring is a pure function of the stored claims × heuristics matrix, each refinement to weights, β or mode can be re-applied to every past result for free. Only new or reworded heuristics need new LLM calls. Section 8 of [`examples/rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb) lists the heuristics that no response covered, as a starting point for refining the rubric.
+
+## How it works
+
+```text
+response ──(1) extract──▶ claims ──(2) verify──▶ claims × heuristics 0/1 matrix ──(3) score──▶ P, R, Fβ
+             1 LLM call               k LLM calls (one per heuristic)                 pure numpy
+```
+
+1. **Extract:** [RAGAS](https://github.com/explodinggradients/ragas) claim decomposition splits the response into standalone claims.
+2. **Verify:** a RAGAS NLI prompt, rewritten for heuristics, checks every claim against each heuristic and fills one column of a 0/1 matrix per call. The judge only detects whether a property is present. It never sees polarity or weight.
+3. **Score:** the matrix is reduced to weighted precision, recall and F-beta. No LLM is involved. See [How the score is computed](#how-the-score-is-computed).
+
+To watch stages 1 and 2 run against a real judge, one call at a time, see section 9 of [`examples/rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb). Stage 3 is worked through by hand in [`examples/scoring_walkthrough.ipynb`](examples/scoring_walkthrough.ipynb).
+
+The metric plugs into any RAGAS pipeline.
 
 ## Features
 
 - **Low overhead.** Each response costs `1 + k` LLM calls (one extraction, one verification per heuristic), run concurrently with an optional `max_concurrency` cap. Runtime dependencies are `ragas`, `numpy` and `pydantic`.
-- **Clean API.** One metric class, `Effishint`, with `aevaluate()` / `evaluate()` for the full breakdown and `ascore()` returning a RAGAS `MetricResult`. Rubrics load from Python objects, dicts, JSON or YAML.
-- **Deterministic scoring.** Given a claims x heuristics matrix, the scoring functions in `effishint.scoring` are pure numpy with no LLM calls, so the same verdicts always produce the same score. LLM extraction and verification are not deterministic.
-- **Type-safe configuration.** `Heuristic` and `Rubric` are validated pydantic models (unique ids, positive weights, at least one positive heuristic). The package ships `py.typed` and is checked with mypy.
+- **Re-scoring without LLM calls.** Given a claims x heuristics matrix, the scoring functions in `effishint.scoring` are pure numpy, so the same verdicts always produce the same score and new weightings cost nothing to apply. LLM extraction and verification are not deterministic.
 - **Transparent results.** Every result includes the extracted claims, the 0/1 matrix, the judge's reason for each verdict, and per-heuristic coverage and recall contribution.
+- **Clean API.** One metric class, `Effishint`, with `aevaluate()` / `evaluate()` for the full breakdown and `ascore()` returning a RAGAS `MetricResult`. Rubrics load from Python objects, dicts, JSON or YAML.
+- **Type-safe configuration.** `Heuristic` and `Rubric` are validated pydantic models (unique ids, positive weights, at least one positive heuristic). The package ships `py.typed` and is checked with mypy.
 - **Provider-agnostic.** Works with any LLM supported by `ragas.llms.llm_factory`.
 
 ## Installation
@@ -104,7 +172,26 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
+A runnable version that loads its rubric from [`examples/rubric.yaml`](examples/rubric.yaml) and uses a Bedrock judge is in [`examples/quickstart.py`](examples/quickstart.py):
+
+```bash
+cd examples && python quickstart.py   # needs AWS_BEARER_TOKEN_BEDROCK
+```
+
 Outside async code, call `metric.evaluate(RESPONSE)`. For RAGAS-style use, `await metric.ascore(response=RESPONSE)` returns a `MetricResult` whose `traces["output"]` holds the full breakdown.
+
+### Examples
+
+Everything in [`examples/`](examples/), in a suggested reading order:
+
+| File | What it shows | Needs an LLM? |
+|---|---|---|
+| [`rubric.yaml`](examples/rubric.yaml) | A four-heuristic rubric with weights and one negative heuristic. All the other examples use it. | No |
+| [`scoring_walkthrough.ipynb`](examples/scoring_walkthrough.ipynb) | How a claims x heuristics matrix becomes precision, recall and F-beta, rule by rule, with strict vs lenient, β and weighting comparisons. | No |
+| [`quickstart.py`](examples/quickstart.py) | The smallest end-to-end run: build a Bedrock judge, score one response, print each claim and the heuristics it matched. | Yes |
+| [`rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb) | A batch evaluation using a Bedrock judge, with a score table, a drill-down into one response, a rubric health check, and a step-by-step replay of extraction and verification. | Yes |
+
+Run the notebooks from inside `examples/` so the relative path to `rubric.yaml` resolves. `uv sync` installs `ipykernel`, so you can pick the project's `.venv` as the kernel.
 
 ## Bring your own LLM
 
@@ -130,7 +217,7 @@ from ragas.llms import llm_factory
 llm = llm_factory("claude-sonnet-5-5", provider="anthropic", client=AsyncAnthropic())
 ```
 
-For a client `llm_factory` does not support, subclass `InstructorBaseRagasLLM` and implement both methods.
+For a client `llm_factory` does not support, subclass `InstructorBaseRagasLLM` and implement both methods. Another route is to wrap a LiteLLM client with Instructor. [`examples/quickstart.py`](examples/quickstart.py) does this for AWS Bedrock (`build_llm()`), and sections 1–2 of [`examples/rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb) explain each setting.
 
 **Call volume.** Each evaluated response makes `1 + k` calls to `agenerate`: one for claim extraction and one per heuristic for verification. Use `max_concurrency` to cap how many verification calls run at once, and set rate limits on your client.
 
@@ -166,17 +253,19 @@ For a client `llm_factory` does not support, subclass `InstructorBaseRagasLLM` a
 | `heuristics` | `list[Heuristic]` | required | At least one heuristic, with unique ids and at least one `positive`. |
 | `weighting` | `"explicit" \| "uniform" \| "priority" \| Callable[[Heuristic], float]` | `"explicit"` | How weights are assigned. A callable must return a finite value > 0. |
 
-Loaders: `Rubric.from_dict`, `Rubric.from_list`, `Rubric.from_json`, `Rubric.from_yaml` (requires the `yaml` extra). See `examples/rubric.yaml`.
+Loaders: `Rubric.from_dict`, `Rubric.from_list`, `Rubric.from_json`, `Rubric.from_yaml` (requires the `yaml` extra). See [`examples/rubric.yaml`](examples/rubric.yaml) for the file format. Section 9 of [`examples/scoring_walkthrough.ipynb`](examples/scoring_walkthrough.ipynb) compares the `explicit`, `uniform` and custom weighting schemes on the same response.
 
 ### How the score is computed
 
-Weights are normalised to a mean of 1, so `[2, 1, 1]` and `[0.5, 0.25, 0.25]` produce the same score.
+Weights are normalised so the positive heuristics have a mean of 1, so `[2, 1, 1]` and `[0.5, 0.25, 0.25]` produce the same score. Negative heuristics are left out of that mean, so adding one never changes the score of a response that doesn't trigger it.
 
 | Quantity | Definition |
 |---|---|
 | Recall | `sum(w_j * covered_j) / sum(w_j)` over positive heuristics, where `covered_j` means at least one claim satisfies heuristic `j`. |
 | Precision | `TP / (TP + FP)` over claims. A claim matching any negative heuristic is a false positive weighted by the largest matching negative weight, even if it also matches a positive one. Otherwise a claim matching a positive heuristic is a true positive weighted by the largest matching weight. An unmatched claim is a false positive of weight 1.0 in `strict` mode and ignored in `lenient` mode. |
 | F-beta | `(1 + b^2) * P * R / (b^2 * P + R)`, or `0` when both are `0`. A response with no extracted claims scores `0`. |
+
+[`examples/scoring_walkthrough.ipynb`](examples/scoring_walkthrough.ipynb) works through each rule by hand: weights in section 1, recall in section 3, precision in section 4, strict vs lenient in section 6, and choosing β in section 8.
 
 ### Writing heuristics
 
@@ -189,6 +278,11 @@ Heuristics must be verifiable on a single claim. Whole-response properties are n
 | "The claim recommends consulting a professional." | "The response has a friendly tone." |
 
 A heuristic that appears in `result.uncovered` across many responses is often holistic or poorly worded.
+
+## Roadmap
+
+- **Validate against human annotators.** Measure how closely effishint scores track human ratings of the same responses, for example by rank correlation, and publish the results.
+- **Incremental rubric changes.** Add or reword a heuristic and re-verify only that column of a stored result, without re-extracting claims.
 
 ## Development
 

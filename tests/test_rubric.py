@@ -16,6 +16,20 @@ def test_weights_normalised_scale_invariant():
     assert a.weights().mean() == pytest.approx(1.0)
 
 
+def test_unused_negative_heuristic_does_not_change_score():
+    from effishint.scoring import score_matrix
+
+    pos = [H("a", weight=2), H("b", weight=1)]
+    # One matching claim per positive heuristic plus one unmatched (strict-mode FP) claim.
+    m = np.array([[1, 0], [0, 1], [0, 0]])
+    base = Rubric(heuristics=pos)
+    base_f = score_matrix(m, base.weights(), base.positive_mask).fbeta
+    for neg_w in (1.0, 3.0, 10.0):
+        r = Rubric(heuristics=[*pos, H("n", weight=neg_w, polarity="negative")])
+        m_neg = np.hstack([m, np.zeros((3, 1), dtype=int)])
+        assert score_matrix(m_neg, r.weights(), r.positive_mask).fbeta == pytest.approx(base_f)
+
+
 def test_weighting_schemes():
     hs = [H("a", weight=5, priority="critical"), H("b", weight=1, priority="low")]
     assert list(Rubric(heuristics=hs, weighting="uniform").raw_weights()) == [1.0, 1.0]

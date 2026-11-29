@@ -1,6 +1,6 @@
 """Pure scoring functions over a claims x heuristics 0/1 matrix. No LLM calls here.
 
-Definitions (w = heuristic weights normalised to mean 1):
+Definitions (w = heuristic weights normalised so positive heuristics have mean 1):
 
 Recall (weighted coverage)
     R = sum_j w_j * covered_j / sum_j w_j     over positive heuristics j,

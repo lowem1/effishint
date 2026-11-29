@@ -94,9 +94,15 @@ class Rubric(BaseModel):
         return arr
 
     def weights(self) -> np.ndarray:
-        """Weights normalised to mean 1.0, so the scale of user weights doesn't matter."""
+        """Weights normalised so the *positive* heuristics have mean 1.0.
+
+        The scale of user weights doesn't matter, and an unmatched claim in strict mode
+        (fixed FP weight 1.0) costs the same as an average positive heuristic. Negative
+        heuristics are excluded from the mean: otherwise adding or reweighting a negative
+        heuristic would change the score of responses that never trigger it.
+        """
         arr = self.raw_weights()
-        return arr / arr.mean()
+        return arr / arr[self.positive_mask].mean()
 
     # ------------------------------------------------------------------ #
     # Loading
