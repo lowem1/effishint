@@ -70,22 +70,29 @@ Scoring does not remove the subjectivity. It moves it into the rubric, where it 
 
 effishint is meant to extend reviewers, not replace them:
 
-```text
-people write the rubric
-        │
-        ▼
-effishint scores every response ──▶ people review low scores, disagreements and never-covered heuristics
-        ▲                                                          │
-        └──────────────────────── refine the rubric ◀──────────────┘
+```mermaid
+flowchart TD
+    write["People write the rubric"] --> run["effishint scores every response<br/>1 + k LLM calls each"]
+    run --> review["People review low scores, disagreements<br/>and never-covered heuristics"]
+    review -->|"change weights, β or mode"| rescore["Re-score stored matrices<br/>no LLM calls"]
+    rescore --> review
+    review -->|"add or reword a heuristic"| write
 ```
 
 Because scoring is a pure function of the stored claims × heuristics matrix, each refinement to weights, β or mode can be re-applied to every past result for free. Only new or reworded heuristics need new LLM calls. Section 8 of [`examples/rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb) lists the heuristics that no response covered, as a starting point for refining the rubric.
 
 ## How it works
 
-```text
-response ──(1) extract──▶ claims ──(2) verify──▶ claims × heuristics 0/1 matrix ──(3) score──▶ P, R, Fβ
-             1 LLM call               k LLM calls (one per heuristic)                 pure numpy
+```mermaid
+flowchart LR
+    response(["Response"]) --> extract["1. Extract<br/>RAGAS claim decomposition<br/>1 LLM call"]
+    extract --> claims(["Claims"])
+    claims --> verify["2. Verify<br/>RAGAS NLI, one call per heuristic<br/>k LLM calls"]
+    verify --> matrix(["Claims × heuristics<br/>0/1 matrix"])
+    matrix --> score["3. Score<br/>weighted precision, recall, F-beta<br/>no LLM"]
+    score --> result(["Score + breakdown"])
+    rubric[("Rubric")] -->|"descriptions only"| verify
+    rubric -->|"weights + polarity"| score
 ```
 
 1. **Extract:** [RAGAS](https://github.com/explodinggradients/ragas) claim decomposition splits the response into standalone claims.
@@ -289,7 +296,8 @@ A heuristic that appears in `result.uncovered` across many responses is often ho
 The project is managed with [uv](https://docs.astral.sh/uv/). Dev tools live in the `dev` dependency group, and `uv.lock` pins exact versions.
 
 ```bash
-make install        # uv sync: create .venv, install package + dev group
+make install        # uv sync + pre-commit install: .venv, package, dev group, git hooks
+make secrets        # run the secret scan and notebook output stripping on every file
 make lock           # uv lock: refresh uv.lock after changing dependencies
 make test           # pytest
 make lint           # ruff check
@@ -301,6 +309,8 @@ make check          # format-check, lint, typecheck, test
 make build          # clean, check, then uv build (sdist + wheel) and twine check
 make help           # list all targets
 ```
+
+`make install` also installs [pre-commit](https://pre-commit.com/) git hooks (see `.pre-commit-config.yaml`): [gitleaks](https://github.com/gitleaks/gitleaks) blocks commits containing API keys, tokens or passwords, and [nbstripout](https://github.com/kynan/nbstripout) strips notebook outputs so printed credentials can't be committed. `scoring_walkthrough.ipynb` keeps its outputs, since it makes no LLM calls. Run `make secrets` to check every file.
 
 Formatting uses black and linting uses ruff, both at a line length of 100. Configuration lives in `pyproject.toml`. The pipeline tests use a fake LLM that exercises the real RAGAS prompt classes, so no API key is needed to run the suite.
 
