@@ -298,6 +298,7 @@ The project is managed with [uv](https://docs.astral.sh/uv/). Dev tools live in 
 ```bash
 make install        # uv sync + pre-commit install: .venv, package, dev group, git hooks
 make secrets        # run the secret scan and notebook output stripping on every file
+make diagrams       # render docs/diagrams/*.mmd to SVG (needs Docker)
 make lock           # uv lock: refresh uv.lock after changing dependencies
 make test           # pytest
 make lint           # ruff check
@@ -311,6 +312,8 @@ make help           # list all targets
 ```
 
 `make install` also installs [pre-commit](https://pre-commit.com/) git hooks (see `.pre-commit-config.yaml`): [gitleaks](https://github.com/gitleaks/gitleaks) blocks commits containing API keys, tokens or passwords, and [nbstripout](https://github.com/kynan/nbstripout) strips notebook outputs so printed credentials can't be committed. `scoring_walkthrough.ipynb` keeps its outputs, since it makes no LLM calls. Run `make secrets` to check every file.
+
+Diagrams used in the notebooks live in `docs/diagrams/` as Mermaid sources (`.mmd`) with rendered SVGs beside them, because GitHub's notebook preview and VS Code don't render Mermaid in notebooks. After editing a `.mmd` file, run `make diagrams` and commit both files. The README uses Mermaid directly, since GitHub renders it there.
 
 Formatting uses black and linting uses ruff, both at a line length of 100. Configuration lives in `pyproject.toml`. The pipeline tests use a fake LLM that exercises the real RAGAS prompt classes, so no API key is needed to run the suite.
 

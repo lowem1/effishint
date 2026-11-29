@@ -2,7 +2,7 @@ UV  ?= uv
 SRC := src tests examples
 
 .DEFAULT_GOAL := help
-.PHONY: help install secrets lock format format-check lint lint-fix typecheck test check build publish-test publish clean
+.PHONY: help install secrets diagrams lock format format-check lint lint-fix typecheck test check build publish-test publish clean
 
 help:  ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -13,6 +13,17 @@ install:  ## Create .venv, install the package with dev dependencies, and instal
 
 secrets:  ## Scan every file for secrets and strip notebook outputs (pre-commit hooks)
 	$(UV) run pre-commit run --all-files
+
+# Mermaid sources in docs/diagrams/*.mmd are rendered to SVG for viewers that can't render
+# Mermaid themselves (GitHub's notebook preview, VS Code). Requires Docker.
+MERMAID_IMAGE ?= minlag/mermaid-cli:11.4.2
+diagrams:  ## Render docs/diagrams/*.mmd to SVG with mermaid-cli (Docker)
+	@for f in docs/diagrams/*.mmd; do \
+		echo "rendering $$f"; \
+		docker run --rm -u $$(id -u):$$(id -g) -v "$$(pwd)/docs/diagrams:/data" $(MERMAID_IMAGE) \
+			-i "/data/$$(basename $$f)" -o "/data/$$(basename $$f .mmd).svg" \
+			-c /data/mermaid-config.json -b white || exit 1; \
+	done
 
 lock:  ## Update uv.lock after changing dependencies
 	$(UV) lock

@@ -1,0 +1,9 @@
+flowchart LR
+    response(["Response"]) --> extract["Step 1: Extract<br/>RAGAS claim decomposition<br/>1 LLM call"]
+    extract --> claims(["Claims"])
+    claims --> verify["Step 2: Verify<br/>RAGAS NLI, one call per heuristic<br/>k LLM calls"]
+    verify --> matrix(["Claims × heuristics<br/>0/1 matrix"])
+    matrix --> score["Step 3: Score<br/>weighted precision, recall, F-beta<br/>no LLM"]
+    score --> result(["Score + breakdown"])
+    rubric[("Rubric")] -->|"descriptions only"| verify
+    rubric -->|"weights + polarity"| score
