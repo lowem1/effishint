@@ -1,0 +1,54 @@
+# Rubric for apartment carbon monoxide (CO) detector replacement: does a job summary follow
+# the procedure a master electrician would? Used by eval_bedrock.ipynb in this folder;
+# README.md explains each heuristic.
+#
+# Like the cost-share rubric, several descriptions bundle more than one check (for example
+# breaker off AND lockout/tagout AND voltage test). The judge sees one claim at a time, so a
+# heuristic only matches a claim that shows the whole property by itself. The notebook uses
+# atomicity="low" to keep related steps together; section 9 shows which heuristics never match.
+#
+# The examples are in the same domain as the job summaries being scored, so the notebook leaves
+# heuristic_examples off by default (see ../../rubric.yaml on keeping examples off-topic).
+weighting: explicit   # explicit | uniform | priority
+heuristics:
+  - id: identifies_power_and_system_type
+    description: Distinguishes between standalone battery, 120V AC hardwired with battery backup, and low-voltage (12V/24V) building-wide fire alarm system devices before touching the unit.
+    weight: 3.0
+    example: Confirmed the existing unit is a 120V AC hardwired Kidde detector with a 9V backup, not a 24V DC supervised loop tied to the building's central fire alarm panel.
+
+  - id: verifies_interconnect_compatibility
+    description: Ensures the replacement detector uses the exact same manufacturer and communication protocol as existing interconnected smoke/CO alarms in the apartment or hallway loop.
+    weight: 2.5
+    example: Matched the existing First Alert/BRK hardwired units with a BRK model so the red traveler wire communicates properly across all bedrooms without nuisance tripping.
+
+  - id: isolates_and_verifies_dead_circuit
+    description: Explicitly requires shutting off the dedicated branch breaker, locking/tagging it out, and testing with a non-contact voltage tester or multimeter before disconnecting wiring.
+    weight: 3.0
+    example: Switched off Breaker #14 (Smoke/CO circuit) in the apartment subpanel and verified 0V between the black (hot) and white (neutral) leads with a multimeter.
+
+  - id: checks_device_lifespan_and_ul_listing
+    description: Verifies the replacement unit carries UL 2034 listing (or UL 2075 for system sensors), has a fresh manufacture date, and replaces expired units (typically 7 to 10 years).
+    weight: 2.0
+    example: Replaced the expired 2016 unit with a new UL 2034-listed combination Smoke/CO detector manufactured in October 2026 (10-year sealed lithium backup).
+
+  - id: validates_code_compliant_placement
+    description: Confirms mounting height and location meet NFPA 72 and local municipal codes (outside each sleeping area, every level, and avoiding dead-air spaces or HVAC vents).
+    weight: 2.0
+    example: Mounted on the hallway ceiling 12 inches away from the wall corner and 5 feet from the bathroom door to prevent steam-induced false alarms.
+
+  - id: tests_local_and_interconnect_alarm
+    description: Restores power and verifies green AC power LED status, pushes the test button to confirm local horn operation, and checks that all interconnected units sound simultaneously.
+    weight: 2.5
+    example: Restored power at Breaker #14, confirmed steady green AC LED, and held the test button until all three bedroom units sounded in tandem.
+
+  - id: mixes_incompatible_interconnect_brands
+    description: Connects a new 120V hardwired detector to an existing red interconnect traveler wire from a different brand, violating UL listing and risking system failure.
+    polarity: negative
+    weight: 3.0
+    example: Wired a new Kidde hardwired CO alarm directly into the existing First Alert red interconnect wire using a wire nut adapter.
+
+  - id: touches_central_fire_panel_device_without_bypass
+    description: Disconnects a low-voltage (SLC/IDC) building fire alarm system detector without placing the central panel in test/bypass mode or notifying building management.
+    polarity: negative
+    weight: 3.0
+    example: Unscrewed the 24V system CO detector from the ceiling base, immediately triggering a supervisory trouble signal at the lobby fire command panel.

@@ -194,14 +194,15 @@ Everything in [`examples/`](examples/), in a suggested reading order:
 
 | File | What it shows | Needs an LLM? |
 |---|---|---|
-| [`rubric.yaml`](examples/rubric.yaml) | A four-heuristic rubric with weights and one negative heuristic. All the other examples use it, except `cost_share/`, which has its own. | No |
+| [`rubric.yaml`](examples/rubric.yaml) | A four-heuristic rubric with weights and one negative heuristic. All the other examples use it, except the use-case folders, which have their own. | No |
 | [`scoring_walkthrough.ipynb`](examples/scoring_walkthrough.ipynb) | How a claims x heuristics matrix becomes precision, recall and F-beta, rule by rule, with strict vs lenient, β and weighting comparisons. | No |
 | [`quickstart.py`](examples/quickstart.py) | The smallest end-to-end run: build a Bedrock judge, score one response, print each claim and the heuristics it matched. | Yes |
 | [`rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb) | A batch evaluation using a Bedrock judge, with a score table, a drill-down into one response, a rubric health check, and a step-by-step replay of extraction and verification. | Yes |
 | [`cost_share/`](examples/cost_share/) | A worked use case: patient cost-share quotes scored against an eight-heuristic benefits rubric, with a checklist view and a heuristic-by-heuristic comparison of the judge's verdicts against a reviewer's. Its [README](examples/cost_share/README.md) explains the domain, every heuristic and the known weak spots. | Yes |
+| [`instruction_following/co_detector_replacement/`](examples/instruction_following/co_detector_replacement/) | An instruction-following use case: job summaries for replacing an apartment CO detector, scored against a master electrician's eight-heuristic procedure rubric (six required steps, two forbidden actions) and compared with the electrician's verdicts. Its [README](examples/instruction_following/co_detector_replacement/README.md) explains the procedure, every heuristic and the known weak spots. | Yes |
 | [`heuristic_examples_ab_bedrock.ipynb`](examples/heuristic_examples_ab_bedrock.ipynb) | An A/B test of `heuristic_examples`: every case scored repeatedly with examples off and on, comparing scores against run-to-run noise, per-heuristic coverage and claims side by side, plus a check that example wording doesn't leak into claims. | Yes |
 
-Run the notebooks from inside `examples/` so the relative path to `rubric.yaml` resolves (or from inside `examples/cost_share/` for that one). `uv sync` installs `ipykernel`, so you can pick the project's `.venv` as the kernel.
+Run the notebooks from inside `examples/` so the relative path to `rubric.yaml` resolves (use-case notebooks run from inside their own folder). `uv sync` installs `ipykernel`, so you can pick the project's `.venv` as the kernel.
 
 ## Bring your own LLM
 

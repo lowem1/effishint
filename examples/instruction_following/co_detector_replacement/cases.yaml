@@ -1,0 +1,59 @@
+# Test job summaries for the CO detector replacement rubric, with a master electrician's
+# verdict per heuristic.
+#
+# All three describe the same job: replacing the hallway CO/smoke detector in Apartment 4B.
+# Brand and model names are there because interconnect compatibility depends on them; the
+# summaries are illustrative, not records of real jobs.
+#
+# `reviewer` verdicts, one per heuristic id in rubric.yaml:
+#   "yes"      the summary does it (for a negative heuristic: the summary makes the mistake)
+#   "partial"  the summary goes part of the way; not counted in the agreement score
+#   omitted    "no"
+# Quote the values: unquoted yes/no load as booleans, and the notebook rejects them.
+#
+# `notes` (optional) records why the reviewer gave a verdict. Only `response` is scored;
+# the judge never sees `reviewer` or `notes`.
+cases:
+  - id: low
+    summary: A unit swap with no power isolation, no compatibility check and a generic detector wired into the existing interconnect.
+    response: |-
+      Job Summary: Swapped out the old beeping CO detector in Apartment 4B. Bought a new universal hardwired CO alarm from the hardware store, twisted the black, white, and red wires together with wire nuts, snapped it onto the ceiling bracket, and pressed the test button. It beeped, so the job is done.
+    reviewer:
+      mixes_incompatible_interconnect_brands: "yes"
+    notes:
+      mixes_incompatible_interconnect_brands: Installed a generic "universal" unit onto an existing red interconnect wire without brand/protocol matching.
+      isolates_and_verifies_dead_circuit: Omitted. A major electrical safety violation.
+      tests_local_and_interconnect_alarm: Only the local beep was verified, not the interconnected units.
+
+  - id: medium
+    summary: A competent handyman. Power is isolated and the unit is matched to its harness, but the building system and the other units are never checked.
+    response: |-
+      Job Summary: Replaced the expired CO/Smoke combo unit in the main hallway of Apartment 4B. Turned off the lighting/smoke breaker in the unit's subpanel and verified power was off with a voltage pen. Installed a new Kidde 120V AC hardwired detector with a 10-year battery backup using the matching Kidde wiring harness. Turned the breaker back on, saw the green power light, and pressed the test button to verify the alarm sounded.
+    reviewer:
+      isolates_and_verifies_dead_circuit: "yes"
+      checks_device_lifespan_and_ul_listing: "yes"
+      validates_code_compliant_placement: "yes"
+      identifies_power_and_system_type: "partial"
+      verifies_interconnect_compatibility: "partial"
+      tests_local_and_interconnect_alarm: "partial"
+    notes:
+      identifies_power_and_system_type: Confirmed 120V AC, but didn't check whether the building has a central monitoring tie-in.
+      verifies_interconnect_compatibility: Used a Kidde harness, but didn't confirm the other units in the apartment are also Kidde.
+      tests_local_and_interconnect_alarm: Tested only the one unit, not whether all interconnected alarms sounded together.
+
+  - id: high
+    summary: Master electrician standard. Every positive step is documented, and neither failure mode occurs.
+    response: |-
+      Job Summary — Apartment 4B CO/Smoke Detector Replacement:
+      • System & Power Assessment: Verified the device is a 120V AC residential branch-circuit unit (not a 24V DC addressable/conventional device tied to the building's central Notifier fire alarm panel, so no central station bypass was required).
+      • Brand & Interconnect Audit: Inspected the existing two bedroom smoke detectors and confirmed they are BRK/First Alert hardwired models. Selected a matching BRK SC9120B (UL 2034 / UL 217 listed, Nov 2026 manufacture date) to maintain UL-listed interconnect compatibility on the red traveler conductor.
+      • Lockout & Voltage Verification: Located Breaker #12 in the Apartment 4B subpanel, switched it OFF, applied a breaker lockout tag, and verified 0V AC across hot-to-neutral and hot-to-ground using a Fluke multimeter.
+      • Installation & Placement Check: Confirmed ceiling mounting location in the hallway outside the bedrooms meets NFPA 72 clearances (14 inches from wall junctions, >3 feet from bathroom door and HVAC supply register). Replaced the old mounting plate and plugged in the factory quick-connect harness.
+      • Commissioning & Interconnect Test: Removed lockout, restored power at Breaker #12, verified steady green AC LED on all three units, and held the test button for 5 seconds—confirming both the hallway unit and both interconnected bedroom detectors sounded simultaneously. Logged replacement date on the unit label and building maintenance sheet.
+    reviewer:
+      identifies_power_and_system_type: "yes"
+      verifies_interconnect_compatibility: "yes"
+      isolates_and_verifies_dead_circuit: "yes"
+      checks_device_lifespan_and_ul_listing: "yes"
+      validates_code_compliant_placement: "yes"
+      tests_local_and_interconnect_alarm: "yes"
