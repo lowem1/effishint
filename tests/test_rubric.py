@@ -76,3 +76,14 @@ def test_from_yaml(tmp_path):
     r = Rubric.from_yaml(p)
     assert r.ids == ["cites_source", "dosage"]
     assert list(r.positive_mask) == [True, False]
+
+
+def test_examples_in_rubric_order_and_optional():
+    r = Rubric(heuristics=[H("a", example="Example A."), H("b"), H("c", example="Example C.")])
+    assert r.examples == ["Example A.", "Example C."]
+    assert Rubric(heuristics=[H("a")]).examples == []
+
+
+def test_empty_example_rejected():
+    with pytest.raises(ValidationError):
+        H("a", example="")

@@ -36,6 +36,9 @@ class Effishint(BaseMetric):
         mode: "strict" counts claims matching no heuristic against precision; "lenient"
             ignores them.
         atomicity / coverage: RAGAS claim decomposition granularity ("low" | "high").
+        heuristic_examples: Add each heuristic's ``example`` to the extraction prompt as a
+            one-shot example, so decomposition keeps that kind of wording intact. Requires
+            at least one heuristic with an ``example``. Verification is unaffected.
         max_concurrency: Cap on simultaneous verification calls.
     """
 
@@ -49,6 +52,7 @@ class Effishint(BaseMetric):
         mode: Mode = "strict",
         atomicity: Level = "low",
         coverage: Level = "low",
+        heuristic_examples: bool = False,
         max_concurrency: int | None = None,
         name: str = "effishint",
         **kwargs,
@@ -61,7 +65,17 @@ class Effishint(BaseMetric):
         self.rubric = rubric
         self.beta = float(beta)
         self.mode: Literal["strict", "lenient"] = mode
-        self.extractor = ClaimExtractor(llm, atomicity=atomicity, coverage=coverage)
+        if heuristic_examples and not rubric.examples:
+            raise ValueError(
+                "heuristic_examples=True, but no heuristic in the rubric has an `example`."
+            )
+        self.heuristic_examples = heuristic_examples
+        self.extractor = ClaimExtractor(
+            llm,
+            atomicity=atomicity,
+            coverage=coverage,
+            examples=rubric.examples if heuristic_examples else (),
+        )
         self.verifier = HeuristicVerifier(llm, max_concurrency=max_concurrency)
         super().__init__(name=name, **kwargs)
 

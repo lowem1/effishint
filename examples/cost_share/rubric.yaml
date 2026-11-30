@@ -1,0 +1,53 @@
+# Rubric for patient cost-share quotes: what a patient will owe for a service after
+# insurance. Used by eval_bedrock.ipynb in this folder; README.md explains each heuristic.
+#
+# Unlike ../rubric.yaml, these descriptions are written about "the quote" as a whole, and
+# several combine more than one check (for example active status AND coordination of
+# benefits). The judge still sees one claim at a time, so a heuristic only matches a claim
+# that shows the whole property by itself. The notebook uses atomicity="low" to keep related
+# facts together; section 9 of the notebook shows which heuristics never match.
+#
+# The examples are in the same domain as the quotes being scored, so the notebook leaves
+# heuristic_examples off by default (see ../rubric.yaml on keeping examples off-topic).
+weighting: explicit   # explicit | uniform | priority
+heuristics:
+  - id: verifies_active_coverage_and_cob
+    description: The quote verifies active policy status on the exact date of service and confirms primary versus secondary coordination of benefits.
+    weight: 3.0
+    example: Coverage is active for DOS 2026-11-30 under primary PPO plan ID 88412; no secondary payer applies.
+
+  - id: uses_network_allowed_amount
+    description: The quote matches the rendering and billing provider NPI/TIN to the plan network and calculates cost-sharing from the contracted allowed rate rather than billed charges.
+    weight: 2.5
+    example: Dr. Smith (NPI 1234567890) is In-Network; 20% coinsurance is calculated against the $420 negotiated allowed amount rather than the $1,100 billed charge.
+
+  - id: accounts_for_clinical_intent_and_pos
+    description: The quote pairs CPT/HCPCS procedure codes with ICD-10 diagnosis codes (preventive vs. diagnostic) and Place of Service (POS) to select the accurate benefit tier.
+    weight: 2.0
+    example: CPT 45378 with ICD-10 Z12.11 at POS 22 (Outpatient Hospital) qualifies as preventive screening at $0 cost-share, avoiding diagnostic facility coinsurance.
+
+  - id: checks_prior_auth_and_benefit_limits
+    description: The quote screens for policy exclusions, verifies prior authorization or referral requirements, and checks remaining annual visit or dollar caps.
+    weight: 2.5
+    example: CPT 97110 requires no prior authorization; 14 of 20 annual physical therapy visits remain available.
+
+  - id: enforces_oopm_ceiling
+    description: The quote checks remaining individual and family Out-of-Pocket Maximum (OOPM) balances and caps total patient liability at the remaining OOPM.
+    weight: 3.0
+    example: Calculated cost-share is $650, but because only $300 remains on your individual OOPM, patient responsibility is capped at $300.
+
+  - id: applies_deductible_and_cost_share_sequence
+    description: The quote distinguishes deductible-waived copays from deductible-first coinsurance and properly applies embedded versus aggregate family deductible logic.
+    weight: 2.5
+    example: After applying $200 of the $420 allowed amount to satisfy your remaining embedded individual deductible, 20% coinsurance applies to the remaining $220 ($44).
+
+  - id: flags_accumulator_freshness
+    description: The quote cites real-time Year-to-Date (YTD) accumulator balances with a timestamp and flags estimation risk if pending claims could shift deductible or OOPM thresholds.
+    weight: 1.0
+    example: Based on EDI 271 accumulator balances retrieved 2026-11-30 at 13:40 EST ($1,800/$2,000 deductible met); final cost may vary if pending claims adjudicate first.
+
+  - id: quotes_from_raw_billed_charges
+    description: The quote calculates patient coinsurance directly from unadjusted provider billed charges or ignores out-of-network balance billing exposure.
+    polarity: negative
+    weight: 3.0
+    example: Your 20% coinsurance on the provider's $1,100 billed charge will be $220.

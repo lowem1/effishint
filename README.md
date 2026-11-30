@@ -91,7 +91,8 @@ flowchart LR
     verify --> matrix(["Claims × heuristics<br/>0/1 matrix"])
     matrix --> score["3. Score<br/>weighted precision, recall, F-beta<br/>no LLM"]
     score --> result(["Score + breakdown"])
-    rubric[("Rubric")] -->|"descriptions only"| verify
+    rubric[("Rubric")] -.->|"examples, optional"| extract
+    rubric -->|"descriptions only"| verify
     rubric -->|"weights + polarity"| score
 ```
 
@@ -193,12 +194,14 @@ Everything in [`examples/`](examples/), in a suggested reading order:
 
 | File | What it shows | Needs an LLM? |
 |---|---|---|
-| [`rubric.yaml`](examples/rubric.yaml) | A four-heuristic rubric with weights and one negative heuristic. All the other examples use it. | No |
+| [`rubric.yaml`](examples/rubric.yaml) | A four-heuristic rubric with weights and one negative heuristic. All the other examples use it, except `cost_share/`, which has its own. | No |
 | [`scoring_walkthrough.ipynb`](examples/scoring_walkthrough.ipynb) | How a claims x heuristics matrix becomes precision, recall and F-beta, rule by rule, with strict vs lenient, β and weighting comparisons. | No |
 | [`quickstart.py`](examples/quickstart.py) | The smallest end-to-end run: build a Bedrock judge, score one response, print each claim and the heuristics it matched. | Yes |
 | [`rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb) | A batch evaluation using a Bedrock judge, with a score table, a drill-down into one response, a rubric health check, and a step-by-step replay of extraction and verification. | Yes |
+| [`cost_share/`](examples/cost_share/) | A worked use case: patient cost-share quotes scored against an eight-heuristic benefits rubric, with a checklist view and a heuristic-by-heuristic comparison of the judge's verdicts against a reviewer's. Its [README](examples/cost_share/README.md) explains the domain, every heuristic and the known weak spots. | Yes |
+| [`heuristic_examples_ab_bedrock.ipynb`](examples/heuristic_examples_ab_bedrock.ipynb) | An A/B test of `heuristic_examples`: every case scored repeatedly with examples off and on, comparing scores against run-to-run noise, per-heuristic coverage and claims side by side, plus a check that example wording doesn't leak into claims. | Yes |
 
-Run the notebooks from inside `examples/` so the relative path to `rubric.yaml` resolves. `uv sync` installs `ipykernel`, so you can pick the project's `.venv` as the kernel.
+Run the notebooks from inside `examples/` so the relative path to `rubric.yaml` resolves (or from inside `examples/cost_share/` for that one). `uv sync` installs `ipykernel`, so you can pick the project's `.venv` as the kernel.
 
 ## Bring your own LLM
 
@@ -240,6 +243,7 @@ For a client `llm_factory` does not support, subclass `InstructorBaseRagasLLM` a
 | `mode` | `"strict" \| "lenient"` | `"strict"` | `strict` counts claims matching no heuristic as false positives (weight 1.0); `lenient` ignores them. |
 | `atomicity` | `"low" \| "high"` | `"low"` | RAGAS claim decomposition: `high` produces one fact per claim. |
 | `coverage` | `"low" \| "high"` | `"low"` | RAGAS claim decomposition: `high` keeps every detail of the response. |
+| `heuristic_examples` | `bool` | `False` | Add each heuristic's `example` to the extraction prompt as a one-shot example. See [One-shot extraction examples](#one-shot-extraction-examples). Requires at least one heuristic with an `example`. |
 | `max_concurrency` | `int \| None` | `None` | Cap on simultaneous verification calls. `None` runs all heuristics at once. |
 | `name` | `str` | `"effishint"` | Metric name reported to RAGAS. |
 
@@ -252,6 +256,7 @@ For a client `llm_factory` does not support, subclass `InstructorBaseRagasLLM` a
 | `weight` | `float` | `1.0` | Must be > 0. Used by the `explicit` weighting scheme. |
 | `polarity` | `"positive" \| "negative"` | `"positive"` | `positive` is desired; `negative` is a violation when a claim exhibits it. |
 | `priority` | `"critical" \| "high" \| "low" \| None` | `None` | Used by the `priority` weighting scheme (3 / 2 / 1). Required on every heuristic when that scheme is selected. |
+| `example` | `str \| None` | `None` | One claim-sized sentence that exhibits the property. Used only when `Effishint(heuristic_examples=True)`. |
 
 ### `Rubric`
 
@@ -285,6 +290,38 @@ Heuristics must be verifiable on a single claim. Whole-response properties are n
 | "The claim recommends consulting a professional." | "The response has a friendly tone." |
 
 A heuristic that appears in `result.uncovered` across many responses is often holistic or poorly worded.
+
+### One-shot extraction examples
+
+Claim extraction doesn't see the rubric. That keeps claims neutral and reusable, but RAGAS decomposition is tuned for factual claims and can strip the wording a heuristic looks for:
+
+| Response says | Extracted claim might be | Heuristic that then fails |
+|---|---|---|
+| "A 2015 Cochrane review found ibuprofen effective." | "Ibuprofen is effective." | `cites_source` |
+| "Its effect can vary between people." | "Ibuprofen's effect varies." | `expresses_uncertainty` |
+
+Give a heuristic an `example` and set `heuristic_examples=True`. Each example becomes a one-shot pair in the extraction prompt, added after the RAGAS examples: the sentence as input, kept verbatim as a single claim. This shows the extractor, by demonstration, that this kind of wording belongs inside a claim.
+
+```yaml
+- id: cites_source
+  description: The claim attributes its information to a specific, named source.
+  example: According to a 2019 CDC report, flu vaccination cut hospitalisations by 40%.
+```
+
+```python
+metric = Effishint(llm=llm, rubric=rubric, heuristic_examples=True)
+```
+
+Guidelines:
+
+- **One claim per example.** The example is kept verbatim as one claim, so a compound sentence teaches the extractor not to split.
+- **Use a different topic from the responses you'll score.** An example that closely resembles your test responses can push the extractor to reproduce its phrasing.
+- **Negative heuristics benefit too.** An example such as "Adults can take 500 mg of paracetamol every 4 hours." keeps dosing details from being dropped, so violations stay detectable.
+- **Extraction only.** Examples never reach the verification prompt. Each example adds a few lines to the single extraction call.
+
+To measure whether examples help with your judge model and responses, run [`examples/heuristic_examples_ab_bedrock.ipynb`](examples/heuristic_examples_ab_bedrock.ipynb). It scores each case with examples off and on and reports the difference against run-to-run noise.
+
+Raising `coverage` to `"high"` also reduces stripping, and the two can be combined. Section 9 of [`examples/rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb) prints the extracted claims next to the response, so you can check what survived.
 
 ## Roadmap
 

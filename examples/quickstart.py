@@ -62,7 +62,16 @@ async def main() -> None:
     print(f"Punchline: {joke.punchline}")
 
     rubric = Rubric.from_yaml(Path(__file__).with_name("rubric.yaml"))
-    metric = Effishint(llm=llm, rubric=rubric, beta=1.0, mode="strict", atomicity="high")
+    metric = Effishint(
+        llm=llm,
+        rubric=rubric,
+        beta=1.0,
+        mode="strict",
+        atomicity="high",
+        # Each heuristic's `example` in rubric.yaml becomes a one-shot extraction example,
+        # so decomposition keeps hedges and named sources inside the claims.
+        heuristic_examples=True,
+    )
 
     result = await metric.aevaluate(RESPONSE)
     print(result.summary())

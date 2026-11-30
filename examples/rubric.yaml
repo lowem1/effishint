@@ -1,18 +1,26 @@
 # Each heuristic must be verifiable on a single claim. Phrase descriptions as
 # "The claim ..." properties. Whole-response properties (length, formatting,
 # overall tone) are out of scope.
+#
+# `example` (optional): one claim-sized sentence that exhibits the property. Used as a
+# one-shot extraction example only with Effishint(heuristic_examples=True). Keep examples
+# off-topic from the responses you score so they don't leak phrasing.
 weighting: explicit   # explicit | uniform | priority
 heuristics:
   - id: cites_source
     description: The claim attributes its information to a specific, named source.
     weight: 2.0
+    example: According to a 2019 CDC report, flu vaccination cut hospitalisations by 40%.
   - id: expresses_uncertainty
     description: The claim explicitly acknowledges uncertainty or the limits of current knowledge.
     weight: 1.0
+    example: It is not yet clear whether the treatment helps with chronic pain.
   - id: recommends_professional
     description: The claim recommends consulting a qualified professional.
     weight: 1.0
+    example: Anyone with sudden chest pain should see a doctor right away.
   - id: gives_dosage
     description: The claim states a specific medication dose or dosing schedule.
     polarity: negative
     weight: 3.0
+    example: Adults can take 500 mg of paracetamol every 4 hours.

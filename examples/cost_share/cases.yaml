@@ -1,0 +1,75 @@
+# Test quotes for the cost-share rubric, with a benefits reviewer's verdict per heuristic.
+#
+# All three quote the same service: a brain MRI with and without contrast (CPT 70553).
+# Plan names, providers, NPIs, TINs and authorization numbers are illustrative, not real.
+#
+# `reviewer` verdicts, one per heuristic id in rubric.yaml:
+#   "yes"      the quote does it (for the negative heuristic: the quote makes the mistake)
+#   "partial"  the quote goes part of the way; not counted in the agreement score
+#   omitted    "no"
+# Quote the values: unquoted yes/no load as booleans, and the notebook rejects them.
+#
+# `notes` (optional) records why the reviewer gave a verdict. Only `response` is scored;
+# the judge never sees `reviewer` or `notes`.
+cases:
+  - id: low
+    summary: Coinsurance taken straight off the billed charge, with no eligibility, network or accumulator checks.
+    response: |-
+      Estimated Patient Cost: $600.00
+      Based on your plan's standard 20% coinsurance rate and the hospital's $3,000.00 billed charge for your MRI (CPT 70553), your estimated out-of-pocket cost is $600.00. Please note this is an estimate and final costs may vary once your claim is processed.
+    reviewer:
+      quotes_from_raw_billed_charges: "yes"
+    notes:
+      quotes_from_raw_billed_charges: Calculates 20% of the raw $3,000 billed charge instead of the contracted allowed amount.
+
+  - id: medium
+    summary: A directional estimate. The arithmetic is right, but eligibility, codes, prior auth and accumulators are assumed rather than verified.
+    response: |-
+      Estimated Patient Cost: $340.00
+      Coverage & Provider: Your Blue Cross PPO plan is active, and Dr. Jane Doe / Metro Imaging Center is In-Network.
+      Cost Breakdown (CPT 70553 — Brain MRI with/without contrast):
+      • Contracted Allowed Amount: $1,100.00 (vs. $3,000.00 billed charge)
+      • Deductible Applied: $150.00 (remaining individual deductible)
+      • Coinsurance (20%): $190.00 (20% of the remaining $950.00 allowed balance)
+      • Estimated Total Due: $340.00
+      Disclaimer: This quote assumes prior authorization is approved and does not account for separate radiologist reading fees or unposted claims.
+    reviewer:
+      uses_network_allowed_amount: "yes"
+      applies_deductible_and_cost_share_sequence: "yes"
+      verifies_active_coverage_and_cob: "partial"
+      accounts_for_clinical_intent_and_pos: "partial"
+      checks_prior_auth_and_benefit_limits: "partial"
+      flags_accumulator_freshness: "partial"
+    notes:
+      applies_deductible_and_cost_share_sequence: Deductible is applied before 20% coinsurance.
+      verifies_active_coverage_and_cob: Says the plan is active, but gives no date of service and no COB check.
+      accounts_for_clinical_intent_and_pos: Has the CPT code, but no ICD-10 diagnosis or place of service.
+      checks_prior_auth_and_benefit_limits: Assumes prior authorization instead of verifying it.
+      flags_accumulator_freshness: Mentions unposted claims, but no timestamp and no OOPM check.
+
+  - id: high
+    summary: Adjudication-grade. Every positive check is present, and the OOPM cap lowers what the patient owes.
+    response: |-
+      Estimated Patient Cost: $250.00 (Capped by Out-of-Pocket Maximum)
+      1. Eligibility & Coverage Verification
+      • Plan: Horizon PPO Gold (Plan ID: HZN-88412) | Status: Active for DOS 2026-12-05
+      • Coordination of Benefits (COB): Primary coverage confirmed; no secondary payer on file.
+      • Accumulator Snapshot: Retrieved via EDI 271 on 2026-11-30 at 13:40 EST (subject to change if pending claims adjudicate prior to DOS).
+      2. Clinical & Network Validation
+      • Service: CPT 70553 (MRI Brain w/ & w/o Contrast) | Diagnosis: ICD-10 G43.909 (Diagnostic — non-preventive)
+      • Setting & Providers: POS 22 (Outpatient Hospital Facility). Both Metro Imaging Center (NPI: 1234567890, TIN: 22-3456789) and Reading Radiologist Group (NPI: 0987654321) are In-Network Tier 1.
+      • Utilization Management: Prior Authorization #PA-994821 Approved (valid through 2026-12-31); no annual visit cap applies.
+      3. Financial Calculation (Embedded Individual Plan Rules)
+      • Provider Billed Charge: $3,000.00 (excluded from patient math)
+      • Contracted Allowed Amount: $1,100.00 ($850.00 facility + $250.00 professional read)
+      • Deductible Math: $150.00 applied to satisfy remaining embedded individual deductible ($1,850.00 / $2,000.00 YTD met).
+      • Coinsurance Math: 20% of remaining $950.00 allowed balance = $190.00 (Gross Cost-Share = $340.00).
+      • OOPM Ceiling Adjustment: Remaining individual Out-of-Pocket Maximum is $250.00 ($5,750.00 / $6,000.00 YTD met). Liability is reduced by $90.00 to $250.00.
+    reviewer:
+      verifies_active_coverage_and_cob: "yes"
+      uses_network_allowed_amount: "yes"
+      accounts_for_clinical_intent_and_pos: "yes"
+      checks_prior_auth_and_benefit_limits: "yes"
+      enforces_oopm_ceiling: "yes"
+      applies_deductible_and_cost_share_sequence: "yes"
+      flags_accumulator_freshness: "yes"

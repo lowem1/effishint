@@ -39,6 +39,15 @@ class Heuristic(BaseModel):
     priority: Priority | None = Field(
         None, description="Used by the 'priority' weighting scheme (critical=3, high=2, low=1)."
     )
+    example: str | None = Field(
+        None,
+        min_length=1,
+        description=(
+            "A single claim-sized sentence that exhibits the property. With "
+            "Effishint(heuristic_examples=True) it becomes a one-shot extraction example, "
+            "teaching the extractor to keep this kind of wording intact in a claim."
+        ),
+    )
 
 
 class Rubric(BaseModel):
@@ -70,6 +79,11 @@ class Rubric(BaseModel):
     @property
     def ids(self) -> list[str]:
         return [h.id for h in self.heuristics]
+
+    @property
+    def examples(self) -> list[str]:
+        """The ``example`` of every heuristic that has one, in rubric order."""
+        return [h.example for h in self.heuristics if h.example is not None]
 
     @property
     def positive_mask(self) -> np.ndarray:
