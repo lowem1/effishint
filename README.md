@@ -45,9 +45,9 @@ strict_reviewer = Rubric(
 score_matrix(result.matrix, strict_reviewer.weights(), strict_reviewer.positive_mask).fbeta  # 0.13
 ```
 
-The full breakdown of this example, and more like it, is in [`examples/scoring_walkthrough.ipynb`](examples/scoring_walkthrough.ipynb).
+The full breakdown of this example, and more like it, is in [`examples/walkthroughs/scoring_walkthrough.ipynb`](examples/walkthroughs/scoring_walkthrough.ipynb).
 
-**Start here:** [Quick start](#quick-start) · [All examples](examples/) · [How the score works, step by step](examples/scoring_walkthrough.ipynb) · [Run an evaluation on AWS Bedrock](examples/rubric_eval_bedrock.ipynb)
+**Start here:** [Quick start](#quick-start) · [All examples](examples/) · [How the score works, step by step](examples/walkthroughs/scoring_walkthrough.ipynb) · [Run an evaluation on AWS Bedrock](examples/bedrock/rubric_eval_bedrock.ipynb)
 
 > Status: pre-alpha (v0.0.1). Built against `ragas` 0.4.x (`>=0.4.3,<0.5`). Requires Python 3.14+.
 
@@ -79,7 +79,7 @@ flowchart TD
     review -->|"add or reword a heuristic"| write
 ```
 
-Because scoring is a pure function of the stored claims × heuristics matrix, each refinement to weights, β or mode can be re-applied to every past result for free. Only new or reworded heuristics need new LLM calls. Section 8 of [`examples/rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb) lists the heuristics that no response covered, as a starting point for refining the rubric.
+Because scoring is a pure function of the stored claims × heuristics matrix, each refinement to weights, β or mode can be re-applied to every past result for free. Only new or reworded heuristics need new LLM calls. Section 8 of [`examples/bedrock/rubric_eval_bedrock.ipynb`](examples/bedrock/rubric_eval_bedrock.ipynb) lists the heuristics that no response covered, as a starting point for refining the rubric.
 
 ## How it works
 
@@ -100,7 +100,7 @@ flowchart LR
 2. **Verify:** a RAGAS NLI prompt, rewritten for heuristics, checks every claim against each heuristic and fills one column of a 0/1 matrix per call. The judge only detects whether a property is present. It never sees polarity or weight.
 3. **Score:** the matrix is reduced to weighted precision, recall and F-beta. No LLM is involved. See [How the score is computed](#how-the-score-is-computed).
 
-To watch stages 1 and 2 run against a real judge, one call at a time, see section 9 of [`examples/rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb). Stage 3 is worked through by hand in [`examples/scoring_walkthrough.ipynb`](examples/scoring_walkthrough.ipynb).
+To watch stages 1 and 2 run against a real judge, one call at a time, see section 9 of [`examples/bedrock/rubric_eval_bedrock.ipynb`](examples/bedrock/rubric_eval_bedrock.ipynb). Stage 3 is worked through by hand in [`examples/walkthroughs/scoring_walkthrough.ipynb`](examples/walkthroughs/scoring_walkthrough.ipynb).
 
 The metric plugs into any RAGAS pipeline.
 
@@ -195,14 +195,15 @@ Everything in [`examples/`](examples/), in a suggested reading order:
 | File | What it shows | Needs an LLM? |
 |---|---|---|
 | [`rubric.yaml`](examples/rubric.yaml) | A four-heuristic rubric with weights and one negative heuristic. All the other examples use it, except the use-case folders, which have their own. | No |
-| [`scoring_walkthrough.ipynb`](examples/scoring_walkthrough.ipynb) | How a claims x heuristics matrix becomes precision, recall and F-beta, rule by rule, with strict vs lenient, β and weighting comparisons. | No |
+| [`scoring_walkthrough.ipynb`](examples/walkthroughs/scoring_walkthrough.ipynb) | How a claims x heuristics matrix becomes precision, recall and F-beta, rule by rule, with strict vs lenient, β and weighting comparisons. | No |
+| [`positive_vs_negative_heuristics.ipynb`](examples/walkthroughs/positive_vs_negative_heuristics.ipynb) | How polarity changes scoring: positives drive recall and negatives only cost precision, repeated violations add up, a violation outweighs a positive match in the same claim, unused negatives are free, how much one violation costs at different weights, why an absence can't be a negative, and how β trades omissions against violations. | No |
 | [`quickstart.py`](examples/quickstart.py) | The smallest end-to-end run: build a Bedrock judge, score one response, print each claim and the heuristics it matched. | Yes |
-| [`rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb) | A batch evaluation using a Bedrock judge, with a score table, a drill-down into one response, a rubric health check, and a step-by-step replay of extraction and verification. | Yes |
+| [`rubric_eval_bedrock.ipynb`](examples/bedrock/rubric_eval_bedrock.ipynb) | A batch evaluation using a Bedrock judge, with a score table, a drill-down into one response, a rubric health check, and a step-by-step replay of extraction and verification. | Yes |
 | [`cost_share/`](examples/cost_share/) | A worked use case: patient cost-share quotes scored against an eight-heuristic benefits rubric, with a checklist view and a heuristic-by-heuristic comparison of the judge's verdicts against a reviewer's. Its [README](examples/cost_share/README.md) explains the domain, every heuristic and the known weak spots. | Yes |
 | [`instruction_following/co_detector_replacement/`](examples/instruction_following/co_detector_replacement/) | An instruction-following use case: job summaries for replacing an apartment CO detector, scored against a master electrician's eight-heuristic procedure rubric (six required steps, two forbidden actions) and compared with the electrician's verdicts. Its [README](examples/instruction_following/co_detector_replacement/README.md) explains the procedure, every heuristic and the known weak spots. | Yes |
-| [`heuristic_examples_ab_bedrock.ipynb`](examples/heuristic_examples_ab_bedrock.ipynb) | An A/B test of `heuristic_examples`: every case scored repeatedly with examples off and on, comparing scores against run-to-run noise, per-heuristic coverage and claims side by side, plus a check that example wording doesn't leak into claims. | Yes |
+| [`heuristic_examples_ab_bedrock.ipynb`](examples/bedrock/heuristic_examples_ab_bedrock.ipynb) | An A/B test of `heuristic_examples`: every case scored repeatedly with examples off and on, comparing scores against run-to-run noise, per-heuristic coverage and claims side by side, plus a check that example wording doesn't leak into claims. | Yes |
 
-Run the notebooks from inside `examples/` so the relative path to `rubric.yaml` resolves (use-case notebooks run from inside their own folder). `uv sync` installs `ipykernel`, so you can pick the project's `.venv` as the kernel.
+Notebooks live in subfolders, so `examples/` itself only holds the shared `rubric.yaml` and `quickstart.py`: [`walkthroughs/`](examples/walkthroughs/) needs no LLM, [`bedrock/`](examples/bedrock/) needs a Bedrock judge, and each use case has its own folder. Run a notebook from inside its own folder so its relative paths resolve. `uv sync` installs `ipykernel`, so you can pick the project's `.venv` as the kernel.
 
 ## Bring your own LLM
 
@@ -228,7 +229,7 @@ from ragas.llms import llm_factory
 llm = llm_factory("claude-sonnet-5-5", provider="anthropic", client=AsyncAnthropic())
 ```
 
-For a client `llm_factory` does not support, subclass `InstructorBaseRagasLLM` and implement both methods. Another route is to wrap a LiteLLM client with Instructor. [`examples/quickstart.py`](examples/quickstart.py) does this for AWS Bedrock (`build_llm()`), and sections 1–2 of [`examples/rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb) explain each setting.
+For a client `llm_factory` does not support, subclass `InstructorBaseRagasLLM` and implement both methods. Another route is to wrap a LiteLLM client with Instructor. [`examples/quickstart.py`](examples/quickstart.py) does this for AWS Bedrock (`build_llm()`), and sections 1–2 of [`examples/bedrock/rubric_eval_bedrock.ipynb`](examples/bedrock/rubric_eval_bedrock.ipynb) explain each setting.
 
 **Call volume.** Each evaluated response makes `1 + k` calls to `agenerate`: one for claim extraction and one per heuristic for verification. Use `max_concurrency` to cap how many verification calls run at once, and set rate limits on your client.
 
@@ -266,7 +267,7 @@ For a client `llm_factory` does not support, subclass `InstructorBaseRagasLLM` a
 | `heuristics` | `list[Heuristic]` | required | At least one heuristic, with unique ids and at least one `positive`. |
 | `weighting` | `"explicit" \| "uniform" \| "priority" \| Callable[[Heuristic], float]` | `"explicit"` | How weights are assigned. A callable must return a finite value > 0. |
 
-Loaders: `Rubric.from_dict`, `Rubric.from_list`, `Rubric.from_json`, `Rubric.from_yaml` (requires the `yaml` extra). See [`examples/rubric.yaml`](examples/rubric.yaml) for the file format. Section 9 of [`examples/scoring_walkthrough.ipynb`](examples/scoring_walkthrough.ipynb) compares the `explicit`, `uniform` and custom weighting schemes on the same response.
+Loaders: `Rubric.from_dict`, `Rubric.from_list`, `Rubric.from_json`, `Rubric.from_yaml` (requires the `yaml` extra). See [`examples/rubric.yaml`](examples/rubric.yaml) for the file format. Section 9 of [`examples/walkthroughs/scoring_walkthrough.ipynb`](examples/walkthroughs/scoring_walkthrough.ipynb) compares the `explicit`, `uniform` and custom weighting schemes on the same response.
 
 ### How the score is computed
 
@@ -278,7 +279,7 @@ Weights are normalised so the positive heuristics have a mean of 1, so `[2, 1, 1
 | Precision | `TP / (TP + FP)` over claims. A claim matching any negative heuristic is a false positive weighted by the largest matching negative weight, even if it also matches a positive one. Otherwise a claim matching a positive heuristic is a true positive weighted by the largest matching weight. An unmatched claim is a false positive of weight 1.0 in `strict` mode and ignored in `lenient` mode. |
 | F-beta | `(1 + b^2) * P * R / (b^2 * P + R)`, or `0` when both are `0`. A response with no extracted claims scores `0`. |
 
-[`examples/scoring_walkthrough.ipynb`](examples/scoring_walkthrough.ipynb) works through each rule by hand: weights in section 1, recall in section 3, precision in section 4, strict vs lenient in section 6, and choosing β in section 8.
+[`examples/walkthroughs/scoring_walkthrough.ipynb`](examples/walkthroughs/scoring_walkthrough.ipynb) works through each rule by hand: weights in section 1, recall in section 3, precision in section 4, strict vs lenient in section 6, and choosing β in section 8.
 
 ### Writing heuristics
 
@@ -320,9 +321,9 @@ Guidelines:
 - **Negative heuristics benefit too.** An example such as "Adults can take 500 mg of paracetamol every 4 hours." keeps dosing details from being dropped, so violations stay detectable.
 - **Extraction only.** Examples never reach the verification prompt. Each example adds a few lines to the single extraction call.
 
-To measure whether examples help with your judge model and responses, run [`examples/heuristic_examples_ab_bedrock.ipynb`](examples/heuristic_examples_ab_bedrock.ipynb). It scores each case with examples off and on and reports the difference against run-to-run noise.
+To measure whether examples help with your judge model and responses, run [`examples/bedrock/heuristic_examples_ab_bedrock.ipynb`](examples/bedrock/heuristic_examples_ab_bedrock.ipynb). It scores each case with examples off and on and reports the difference against run-to-run noise.
 
-Raising `coverage` to `"high"` also reduces stripping, and the two can be combined. Section 9 of [`examples/rubric_eval_bedrock.ipynb`](examples/rubric_eval_bedrock.ipynb) prints the extracted claims next to the response, so you can check what survived.
+Raising `coverage` to `"high"` also reduces stripping, and the two can be combined. Section 9 of [`examples/bedrock/rubric_eval_bedrock.ipynb`](examples/bedrock/rubric_eval_bedrock.ipynb) prints the extracted claims next to the response, so you can check what survived.
 
 ## Roadmap
 
@@ -349,7 +350,7 @@ make build          # clean, check, then uv build (sdist + wheel) and twine chec
 make help           # list all targets
 ```
 
-`make install` also installs [pre-commit](https://pre-commit.com/) git hooks (see `.pre-commit-config.yaml`): [gitleaks](https://github.com/gitleaks/gitleaks) blocks commits containing API keys, tokens or passwords, and [nbstripout](https://github.com/kynan/nbstripout) strips notebook outputs so printed credentials can't be committed. `scoring_walkthrough.ipynb` keeps its outputs, since it makes no LLM calls. Run `make secrets` to check every file.
+`make install` also installs [pre-commit](https://pre-commit.com/) git hooks (see `.pre-commit-config.yaml`): [gitleaks](https://github.com/gitleaks/gitleaks) blocks commits containing API keys, tokens or passwords, and [nbstripout](https://github.com/kynan/nbstripout) strips notebook outputs so printed credentials can't be committed. `examples/walkthroughs/scoring_walkthrough.ipynb` keeps its outputs, since it makes no LLM calls. Run `make secrets` to check every file.
 
 Diagrams used in the notebooks live in `docs/diagrams/` as Mermaid sources (`.mmd`) with rendered SVGs beside them, because GitHub's notebook preview and VS Code don't render Mermaid in notebooks. After editing a `.mmd` file, run `make diagrams` and commit both files. The README uses Mermaid directly, since GitHub renders it there.
 

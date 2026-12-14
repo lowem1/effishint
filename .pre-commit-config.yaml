@@ -15,4 +15,4 @@ repos:
     hooks:
       - id: nbstripout
         args: [--keep-id]  # don't renumber cell ids; keeps diffs small
-        exclude: ^examples/scoring_walkthrough\.ipynb$
+        exclude: ^examples/walkthroughs/scoring_walkthrough\.ipynb$
